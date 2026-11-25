@@ -7,7 +7,9 @@ authors = [
     { name = "Jeremiah Saunders", email = "jeremiahsaunders5@gmail.com" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "typer>=0.29.2",
+]
 
 [project.scripts]
 parable = "parable:main"
@@ -15,3 +17,12 @@ parable = "parable:main"
 [build-system]
 requires = ["uv_build>=0.12.23,<0.13.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "black>=26.10.1",
+]
+
+[tool.black]
+line-length = 88
+target-version = ["py312"]
