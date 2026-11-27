@@ -11,6 +11,7 @@ from parable.train import (
     HEAVY_MODEL_DIR,
     ensure_model_dirs,
 )
+from parable.try_outcome import try_outcome_inference
 
 load_dotenv()
 
@@ -94,7 +95,7 @@ def train(
 
 @app.command("try")
 def try_outcome(input: str):
-    pass
+    try_outcome_inference(input, console)
 
 
 def main():
