@@ -1,5 +1,11 @@
 from rich.console import Console
-from parable.train import LIGHT_MODEL_DIR
+from parable.train import (
+    DEFAULT_MODEL_NAME,
+    LIGHT_MODEL_DIR,
+    get_light_model_path,
+    list_models,
+    normalize_model_name,
+)
 from json import load
 
 
@@ -14,8 +20,32 @@ def sentence_similarity(sentence1: str, sentence2: str) -> float:
     return len(intersection) / len(union)
 
 
-def try_outcome_inference(input: str, console: Console):
-    with open(LIGHT_MODEL_DIR / "model.json", "r", encoding="utf-8") as f:
+def try_outcome_inference(
+    input: str, console: Console, model_name: str = DEFAULT_MODEL_NAME
+):
+    try:
+        normalized_name = normalize_model_name(model_name)
+    except ValueError as e:
+        console.print(f"[red]{e}[/red]")
+        return
+
+    light_model_path = get_light_model_path(normalized_name)
+    if not light_model_path.exists():
+        console.print(
+            f"[red]Light model '{normalized_name}' not found ({light_model_path}).[/red]"
+        )
+        available = list_models(LIGHT_MODEL_DIR)
+        if available:
+            console.print(
+                f"[cyan]Available light models:[/cyan] {', '.join(available)}"
+            )
+        else:
+            console.print(
+                "[yellow]No light models found. Run 'parable train' to create one.[/yellow]"
+            )
+        return
+
+    with open(light_model_path, "r", encoding="utf-8") as f:
         light_model = load(f)
 
     most_similar_sentence = None

@@ -28,6 +28,40 @@ QUESTIONS = {
 MODELS_DIR = Path.cwd() / "models"
 HEAVY_MODEL_DIR = MODELS_DIR / "heavy"
 LIGHT_MODEL_DIR = MODELS_DIR / "light"
+DEFAULT_MODEL_NAME = "bible-kjv"
+
+
+def normalize_model_name(model_name: str) -> str:
+    """Normalize a model name, stripping an optional .json suffix and rejecting path traversal."""
+    cleaned = model_name.strip()
+    if cleaned.lower().endswith(".json"):
+        cleaned = cleaned[:-5]
+    if (
+        not cleaned
+        or cleaned in {".", ".."}
+        or "/" in cleaned
+        or "\\" in cleaned
+        or Path(cleaned).name != cleaned
+    ):
+        raise ValueError(f"Invalid model name: {model_name!r}")
+    return cleaned
+
+
+def get_heavy_model_path(model_name: str = DEFAULT_MODEL_NAME) -> Path:
+    """Return the path to the heavy model JSON file for the given model name."""
+    return HEAVY_MODEL_DIR / f"{normalize_model_name(model_name)}.json"
+
+
+def get_light_model_path(model_name: str = DEFAULT_MODEL_NAME) -> Path:
+    """Return the path to the light model JSON file for the given model name."""
+    return LIGHT_MODEL_DIR / f"{normalize_model_name(model_name)}.json"
+
+
+def list_models(model_dir: Path) -> list[str]:
+    """Return sorted model names available in the given model directory."""
+    if not model_dir.exists():
+        return []
+    return sorted(p.stem for p in model_dir.glob("*.json") if p.is_file())
 
 
 def ensure_model_dirs():
@@ -67,7 +101,13 @@ def _select_tenth_percentile_indices(embeddings: list[list[float]]) -> list[int]
     return selected
 
 
-def train_heavy_model(text: str, provider: str, console: Console):
+def train_heavy_model(
+    text: str,
+    provider: str,
+    console: Console,
+    model_name: str = DEFAULT_MODEL_NAME,
+) -> bool:
+    heavy_model_path = get_heavy_model_path(model_name)
     jev_endpoint = os.getenv("JEV_ENDPOINT")
     jev_api_key = os.getenv("JEV_API_KEY")
 
@@ -75,11 +115,11 @@ def train_heavy_model(text: str, provider: str, console: Console):
         console.print(
             "[red]JEV_API_KEY environment variable is not set. Please set it in your .env file.[/red]"
         )
-        return
+        return False
 
     if provider not in ("openrouter", "local"):
         console.print("[red]Invalid --provider. Choose 'openrouter' or 'local'.[/red]")
-        return
+        return False
 
     typesafe = TypeSafeClient(api_key=jev_api_key, base_url=jev_endpoint)
 
@@ -92,7 +132,7 @@ def train_heavy_model(text: str, provider: str, console: Console):
             console.print(
                 "[red]OPENROUTER_API_KEY environment variable is not set. Please set it in your .env file.[/red]"
             )
-            return
+            return False
 
         openrouter_client = OpenRouter(
             api_key=openrouter_api_key, server_url=openrouter_endpoint
@@ -167,18 +207,23 @@ def train_heavy_model(text: str, provider: str, console: Console):
         if (i + 1) % step == 0 or (i + 1) == total:
             console.print(f"[green]Classified {i + 1}/{total} sentences[/green]")
 
-    with open(HEAVY_MODEL_DIR / "model.json", "w", encoding="utf-8") as f:
+    with open(heavy_model_path, "w", encoding="utf-8") as f:
         dump(classifications, f, ensure_ascii=False)
+    return True
 
 
-def train_light_model(console: Console):
-    if not (HEAVY_MODEL_DIR / "model.json").exists():
+def train_light_model(console: Console, model_name: str = DEFAULT_MODEL_NAME) -> bool:
+    normalized_name = normalize_model_name(model_name)
+    heavy_model_path = get_heavy_model_path(normalized_name)
+    light_model_path = get_light_model_path(normalized_name)
+
+    if not heavy_model_path.exists():
         console.print(
-            "[red]Heavy model does not exist. Please create it first using the 'train' command.[/red]"
+            f"[red]Heavy model '{normalized_name}' does not exist ({heavy_model_path}). Please create it first using the 'train' command.[/red]"
         )
-        return
+        return False
 
-    with open(HEAVY_MODEL_DIR / "model.json", "r", encoding="utf-8") as f:
+    with open(heavy_model_path, "r", encoding="utf-8") as f:
         heavy_model = load(f)
 
     # TODO: We could do more preprocessing here, but the goal is to keep this low-storage so, IDK.
@@ -192,5 +237,6 @@ def train_light_model(console: Console):
         for sentence in heavy_model.values()
     ]
 
-    with open(LIGHT_MODEL_DIR / "model.json", "w", encoding="utf-8") as f:
+    with open(light_model_path, "w", encoding="utf-8") as f:
         dump(light_model, f, ensure_ascii=False)
+    return True

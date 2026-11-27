@@ -228,4 +228,7 @@ __marimo__/
 input/
 
 # Models
-models/
+models/*
+!models/light/
+models/light/*
+!models/light/bible-kjv.json
