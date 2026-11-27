@@ -67,7 +67,7 @@ def _select_tenth_percentile_indices(embeddings: list[list[float]]) -> list[int]
     return selected
 
 
-def train_heavy_model(text: str, console: Console):
+def train_heavy_model(text: str, provider: str, console: Console):
     jev_endpoint = os.getenv("JEV_ENDPOINT")
     jev_api_key = os.getenv("JEV_API_KEY")
 

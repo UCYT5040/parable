@@ -80,7 +80,7 @@ def train(
     if not skip_heavy:
         text = input_text.read_text(encoding="utf-8")
 
-        train_heavy_model(text, console)
+        train_heavy_model(text, provider, console)
 
     console.print("[green]Heavy model training complete.[/green]")
 
