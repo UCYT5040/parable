@@ -226,3 +226,6 @@ __marimo__/
 
 # Input texts
 input/
+
+# Models
+models/

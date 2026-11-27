@@ -1,7 +1,8 @@
 import os
+from pathlib import Path
 from typesafe_sdk import TypeSafeClient, Score, Choice
 from openrouter import OpenRouter
-from json import dump
+from json import dump, load
 import math
 from parable.sentences import split_into_sentences
 from rich.console import Console
@@ -23,6 +24,15 @@ QUESTIONS = {
         },
     ),
 }
+
+MODELS_DIR = Path.cwd() / "models"
+HEAVY_MODEL_DIR = MODELS_DIR / "heavy"
+LIGHT_MODEL_DIR = MODELS_DIR / "light"
+
+
+def ensure_model_dirs():
+    HEAVY_MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    LIGHT_MODEL_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def _cosine_similarity(a: list[float], b: list[float]) -> float:
@@ -57,7 +67,7 @@ def _select_tenth_percentile_indices(embeddings: list[list[float]]) -> list[int]
     return selected
 
 
-def train_model(text: str, console: Console):
+def train_heavy_model(text: str, console: Console):
     jev_endpoint = os.getenv("JEV_ENDPOINT")
     jev_api_key = os.getenv("JEV_API_KEY")
 
@@ -157,5 +167,30 @@ def train_model(text: str, console: Console):
         if (i + 1) % step == 0 or (i + 1) == total:
             console.print(f"[green]Classified {i + 1}/{total} sentences[/green]")
 
-    with open("model.json", "w", encoding="utf-8") as f:
+    with open(HEAVY_MODEL_DIR / "model.json", "w", encoding="utf-8") as f:
         dump(classifications, f, ensure_ascii=False)
+
+
+def train_light_model(console: Console):
+    if not (HEAVY_MODEL_DIR / "model.json").exists():
+        console.print(
+            "[red]Heavy model does not exist. Please create it first using the 'train' command.[/red]"
+        )
+        return
+
+    with open(HEAVY_MODEL_DIR / "model.json", "r", encoding="utf-8") as f:
+        heavy_model = load(f)
+
+    # TODO: We could do more preprocessing here, but the goal is to keep this low-storage so, IDK.
+
+    light_model = [
+        {
+            "sentiment": sentence["sentiment"],
+            "text_type": sentence["text_type"],
+            "sentence": sentence["sentence"],
+        }
+        for sentence in heavy_model.values()
+    ]
+
+    with open(LIGHT_MODEL_DIR / "model.json", "w", encoding="utf-8") as f:
+        dump(light_model, f, ensure_ascii=False)
