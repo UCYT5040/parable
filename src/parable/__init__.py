@@ -167,3 +167,7 @@ def list_available_models():
 
 def main():
     app()
+
+
+if __name__ == "__main__":
+    main()
